@@ -11,6 +11,6 @@ router = APIRouter(prefix="/api/search", tags=["search"])
 def search(q: str = "", user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     if not q.strip():
         return []
-    return db.query(Note).filter(Note.user_id == user.id, Note.is_deleted == False,
+    return db.query(Note).filter(Note.user_id == user.id, Note.is_deleted == False, Note.is_archived == False,
         (Note.title.ilike(f"%{q}%")) | (Note.content.ilike(f"%{q}%"))).order_by(Note.updated_at.desc()).all()
 

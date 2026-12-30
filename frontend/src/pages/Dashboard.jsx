@@ -1,12 +1,30 @@
 import { useEffect, useState } from "react";
-import { dashboardApi, notesApi, foldersApi, errMsg } from "../services/api";
-import { NoteCard, NoteModal } from "../components/Notes";
+import { Link } from "react-router-dom";
+import {
+  StickyNote,
+  Folder,
+  Pin,
+  Bell,
+  Plus,
+  FolderOpen,
+  Inbox,
+} from "lucide-react";
+import { dashboardApi, notesApi, errMsg } from "../services/api";
+import { NoteCard, NoteModal, NoteViewModal } from "../components/Notes";
+
+const greeting = () => {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+};
+
 export default function Dashboard() {
   const [stats, setStats] = useState(null);
   const [notes, setNotes] = useState([]);
   const [folders, setFolders] = useState([]);
   const [editing, setEditing] = useState(null);
+  const [viewing, setViewing] = useState(null);
   const [err, setErr] = useState("");
+
   const load = () =>
     Promise.all([
       dashboardApi.stats(),
@@ -19,9 +37,11 @@ export default function Dashboard() {
         setFolders(f.data);
       })
       .catch((e) => setErr(errMsg(e)));
+
   useEffect(() => {
     load();
   }, []);
+
   const save = async (d) => {
     try {
       editing?.id
@@ -33,6 +53,7 @@ export default function Dashboard() {
       setErr(errMsg(e));
     }
   };
+
   const act = (fn) => async (id) => {
     try {
       await fn(id);
@@ -41,49 +62,91 @@ export default function Dashboard() {
       setErr(errMsg(e));
     }
   };
-  if (!stats) return <p>{err || "Loading…"}</p>;
+
+  if (!stats) {
+    return (
+      <div className="page-loading">
+        {err ? (
+          <p className="error" role="alert">
+            {err}
+          </p>
+        ) : (
+          <span className="spinner" role="status" aria-label="Loading" />
+        )}
+      </div>
+    );
+  }
+
   return (
     <div>
-      <h1>Welcome{stats ? "" : ""}</h1>
-      <p>{new Date().toLocaleString()}</p>
-      {err && <p className="error">{err}</p>}
+      <div className="page-head">
+        <div>
+          <h1>{greeting()}</h1>
+          <p className="muted">
+            {new Date().toLocaleDateString(undefined, {
+              weekday: "long",
+              month: "long",
+              day: "numeric",
+              year: "numeric",
+            })}
+          </p>
+        </div>
+      </div>
+      {err && (
+        <p className="error" role="alert">
+          {err}
+        </p>
+      )}
       <div className="stats">
         {[
-          ["Total notes", stats.total_notes],
-          ["Folders", stats.total_folders],
-          ["Pinned", stats.pinned_notes],
-          ["Upcoming reminders", stats.upcoming_reminders],
-        ].map(([k, v]) => (
+          ["Total notes", stats.total_notes, StickyNote],
+          ["Folders", stats.total_folders, Folder],
+          ["Pinned", stats.pinned_notes, Pin],
+          ["Upcoming reminders", stats.upcoming_reminders, Bell],
+        ].map(([k, v, Icon]) => (
           <div className="stat" key={k}>
+            <span className="stat-icon">
+              <Icon size={18} />
+            </span>
             <small>{k}</small>
-            <br />
             <b>{v}</b>
           </div>
         ))}
       </div>
       <h2>Recent Folders</h2>
       {folders.length === 0 ? (
-        <p className="empty">No folders yet</p>
+        <div className="empty">
+          <FolderOpen size={28} />
+          <strong>No folders yet</strong>
+          <span>Create a folder to organize your notes.</span>
+        </div>
       ) : (
         <div className="grid">
           {folders.map((f) => (
-            <div key={f.id} className={`card ${f.color}`}>
-              <h3>{f.name}</h3>
-              <small>{f.note_count} notes</small>
-            </div>
+            <Link key={f.id} to="/folders" className={`card ${f.color}`}>
+              <h3>
+                <Folder size={16} />
+                {f.name}
+              </h3>
+              <small className="meta">
+                {f.note_count} {f.note_count === 1 ? "note" : "notes"}
+              </small>
+            </Link>
           ))}
         </div>
       )}
-      <h2 style={{ marginTop: 24 }}>My Notes</h2>
+      <h2>My Notes</h2>
       <div className="grid">
-        <button className="card" onClick={() => setEditing({})}>
-          + Create New Note
+        <button className="card new" onClick={() => setEditing({})}>
+          <Plus size={22} />
+          <span>Create new note</span>
         </button>
         {notes.map((n) => (
           <NoteCard
             key={n.id}
             note={n}
             onEdit={setEditing}
+            onRead={setViewing}
             onPin={act(notesApi.pin)}
             onArchive={act(notesApi.archive)}
             onTrash={act(notesApi.trash)}
@@ -99,7 +162,11 @@ export default function Dashboard() {
         ))}
       </div>
       {notes.length === 0 && (
-        <p className="empty">No notes yet — create your first one.</p>
+        <div className="empty">
+          <Inbox size={28} />
+          <strong>No notes yet</strong>
+          <span>Create your first note to get started.</span>
+        </div>
       )}
       {editing && (
         <NoteModal
@@ -107,6 +174,12 @@ export default function Dashboard() {
           folders={folders}
           onClose={() => setEditing(null)}
           onSave={save}
+        />
+      )}
+      {viewing && (
+        <NoteViewModal
+          note={viewing}
+          onClose={() => setViewing(null)}
         />
       )}
     </div>

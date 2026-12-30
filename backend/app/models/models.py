@@ -1,10 +1,6 @@
-import enum
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.orm import relationship
 from ..db.session import Base
-
-class Color(str, enum.Enum):
-    blue = "blue"; pink = "pink"; yellow = "yellow"; green = "green"; purple = "purple"
 
 class User(Base):
     __tablename__ = "users"

@@ -1,6 +1,6 @@
 import axios from "axios";
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8001",
+  baseURL: import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000",
 });
 api.interceptors.request.use((c) => {
   const t = localStorage.getItem("token");
@@ -11,8 +11,11 @@ api.interceptors.response.use(
   (r) => r,
   (e) => {
     if (e.response?.status === 401 && !location.pathname.startsWith("/login")) {
+      // A stale guest token should resume as a guest instead of bouncing
+      // the user to the login page; real sessions go to login.
+      const guest = localStorage.getItem("is_guest") === "1";
       localStorage.removeItem("token");
-      location.href = "/login";
+      location.href = guest ? "/" : "/login";
     }
     return Promise.reject(e);
   },
@@ -28,6 +31,7 @@ export const errMsg = (e) => {
 export const authApi = {
   register: (d) => api.post("/api/auth/register", d),
   login: (d) => api.post("/api/auth/login", d),
+  guest: (guestId) => api.post("/api/auth/guest", { guest_id: guestId }),
   me: () => api.get("/api/auth/me"),
   profile: (d) => api.put("/api/auth/profile", d),
   changePassword: (d) => api.put("/api/auth/change-password", d),

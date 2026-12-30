@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import Layout from "./layouts/Layout";
 import Dashboard from "./pages/Dashboard";
@@ -9,18 +9,42 @@ import ArchiveTrash from "./pages/ArchiveTrash";
 import Search from "./pages/Search";
 import Settings from "./pages/Settings";
 import Auth from "./pages/Auth";
+
+function Loading() {
+  return (
+    <div className="page-loading">
+      <span className="spinner" role="status" aria-label="Loading" />
+    </div>
+  );
+}
+
 function Protected({ children }) {
   const { user, loading } = useAuth();
-  if (loading) return <p style={{ padding: 20 }}>Loading…</p>;
+  if (loading) return <Loading />;
   return user ? children : <Navigate to="/login" />;
 }
+
+function PublicOnly({ children }) {
+  const { user, loading, isGuest } = useAuth();
+  const location = useLocation();
+  if (loading) return <Loading />;
+  if (
+    user &&
+    !isGuest &&
+    (location.pathname === "/login" || location.pathname === "/register")
+  ) {
+    return <Navigate to="/" replace />;
+  }
+  return children;
+}
+
 export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
         <Routes>
-          <Route path="/login" element={<Auth mode="login" />} />
-          <Route path="/register" element={<Auth mode="register" />} />
+          <Route path="/login" element={<PublicOnly><Auth mode="login" /></PublicOnly>} />
+          <Route path="/register" element={<PublicOnly><Auth mode="register" /></PublicOnly>} />
           <Route
             element={
               <Protected>

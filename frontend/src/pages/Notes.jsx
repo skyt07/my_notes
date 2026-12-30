@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
+import { Plus, SearchX } from "lucide-react";
 import { notesApi, foldersApi, errMsg } from "../services/api";
-import { NoteCard, NoteModal } from "../components/Notes";
+import { COLORS, NoteCard, NoteModal, NoteViewModal } from "../components/Notes";
+
 export default function Notes() {
   const [notes, setNotes] = useState([]);
   const [folders, setFolders] = useState([]);
   const [editing, setEditing] = useState(null);
+  const [viewing, setViewing] = useState(null);
   const [err, setErr] = useState("");
   const [filter, setFilter] = useState({
     color: "",
@@ -12,6 +15,7 @@ export default function Notes() {
     sort: "updated",
     folder_id: "",
   });
+
   const load = () =>
     notesApi
       .list({
@@ -22,10 +26,20 @@ export default function Notes() {
       })
       .then((r) => setNotes(r.data))
       .catch((e) => setErr(errMsg(e)));
+
+  const hasFilters = Boolean(filter.color || filter.pinned || filter.folder_id);
+
   useEffect(() => {
-    foldersApi.list().then((r) => setFolders(r.data));
+    foldersApi
+      .list()
+      .then((r) => setFolders(r.data))
+      .catch((e) => setErr(errMsg(e)));
+  }, []);
+
+  useEffect(() => {
     load();
   }, [filter]);
+
   const save = async (d) => {
     try {
       editing.id
@@ -37,6 +51,7 @@ export default function Notes() {
       setErr(errMsg(e));
     }
   };
+
   const act = (fn) => async (id) => {
     try {
       await fn(id);
@@ -45,29 +60,36 @@ export default function Notes() {
       setErr(errMsg(e));
     }
   };
+
   return (
     <div>
-      <div className="row">
-        <h1 style={{ flex: 1 }}>My Notes</h1>
+      <div className="page-head">
+        <div>
+          <h1>My Notes</h1>
+          <p className="muted">
+            {notes.length} {notes.length === 1 ? "note" : "notes"}
+          </p>
+        </div>
         <button className="btn" onClick={() => setEditing({})}>
-          + New note
+          <Plus size={16} /> New note
         </button>
       </div>
-      <div className="row" style={{ marginBottom: 14 }}>
+      <div className="toolbar" role="group" aria-label="Filter notes">
+        <span className="label">Filter</span>
         <select
           className="input"
-          style={{ width: "auto" }}
+          aria-label="Filter by color"
           value={filter.color}
           onChange={(e) => setFilter({ ...filter, color: e.target.value })}
         >
           <option value="">All colors</option>
-          {["blue", "pink", "yellow", "green", "purple"].map((c) => (
+          {COLORS.map((c) => (
             <option key={c}>{c}</option>
           ))}
         </select>
         <select
           className="input"
-          style={{ width: "auto" }}
+          aria-label="Filter by pinned status"
           value={filter.pinned}
           onChange={(e) => setFilter({ ...filter, pinned: e.target.value })}
         >
@@ -77,7 +99,7 @@ export default function Notes() {
         </select>
         <select
           className="input"
-          style={{ width: "auto" }}
+          aria-label="Sort notes"
           value={filter.sort}
           onChange={(e) => setFilter({ ...filter, sort: e.target.value })}
         >
@@ -87,7 +109,7 @@ export default function Notes() {
         </select>
         <select
           className="input"
-          style={{ width: "auto" }}
+          aria-label="Filter by folder"
           value={filter.folder_id}
           onChange={(e) => setFilter({ ...filter, folder_id: e.target.value })}
         >
@@ -99,13 +121,18 @@ export default function Notes() {
           ))}
         </select>
       </div>
-      {err && <p className="error">{err}</p>}
+      {err && (
+        <p className="error" role="alert">
+          {err}
+        </p>
+      )}
       <div className="grid">
         {notes.map((n) => (
           <NoteCard
             key={n.id}
             note={n}
             onEdit={setEditing}
+            onRead={setViewing}
             onPin={act(notesApi.pin)}
             onArchive={act(notesApi.archive)}
             onTrash={act(notesApi.trash)}
@@ -120,13 +147,29 @@ export default function Notes() {
           />
         ))}
       </div>
-      {notes.length === 0 && <p className="empty">No notes match.</p>}
+      {notes.length === 0 && (
+        <div className="empty">
+          <SearchX size={28} />
+          <strong>{hasFilters ? "No notes match" : "No notes yet"}</strong>
+          <span>
+            {hasFilters
+              ? "Try changing your filters or create a new note."
+              : "Create your first note to get started."}
+          </span>
+        </div>
+      )}
       {editing && (
         <NoteModal
           note={editing.id ? editing : null}
           folders={folders}
           onClose={() => setEditing(null)}
           onSave={save}
+        />
+      )}
+      {viewing && (
+        <NoteViewModal
+          note={viewing}
+          onClose={() => setViewing(null)}
         />
       )}
     </div>
